@@ -1,0 +1,21 @@
+# ========================================
+# ARCHIVOS QUE NO SE SUBEN A GITHUB
+# ========================================
+
+# Configuración con usuario y contraseña de la base.
+# En el repositorio va config/database.example.php como plantilla.
+config/database.php
+
+# Archivos de las denuncias: NUNCA deben ir al repositorio.
+storage/temporal/*
+storage/evidencias/*
+!storage/temporal/.gitkeep
+!storage/evidencias/.gitkeep
+
+# Archivos del sistema y de editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log

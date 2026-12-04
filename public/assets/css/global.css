@@ -1,0 +1,343 @@
+
+/* ========================================
+   VARIABLES CORPORATIVAS PBS
+======================================== */
+
+:root {
+    --pbs-primary: #00779D;
+    --pbs-primary-hover: #006686;
+    --pbs-light: #E8F5F9;
+    --pbs-white: #FFFFFF;
+    --pbs-background: #F5F8FA;
+    --pbs-text: #303640;
+    --pbs-border: #C8E0E8;
+
+    --pbs-radius: 12px;
+    --pbs-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+
+/* ========================================
+   ESTILOS GENERALES
+======================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    font-size: 14px;
+}
+
+body {
+    margin: 0;
+    background-color: var(--pbs-white);
+    color: var(--pbs-text);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+h1 {
+    color: var(--pbs-primary);
+    font-weight: 700;
+}
+
+.card {
+    border-radius: var(--pbs-radius);
+    border: 1px solid var(--pbs-border);
+    box-shadow: var(--pbs-shadow);
+}
+
+.lucide {
+    vertical-align: middle;
+    color: var(--pbs-primary);
+}
+
+
+/* ========================================
+   CONTENEDOR GENERAL
+======================================== */
+
+.pbs-container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding-left: 32px;
+    padding-right: 32px;
+}
+
+
+/* ========================================
+   BOTONES CORPORATIVOS
+======================================== */
+
+.btn-pbs {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    background-color: var(--pbs-primary);
+    color: var(--pbs-white);
+
+    border: 1px solid var(--pbs-primary);
+    border-radius: 8px;
+
+    padding: 9px 20px;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    transition: background-color 0.2s ease,
+                border-color 0.2s ease;
+}
+
+.btn-pbs:hover,
+.btn-pbs:focus,
+.btn-pbs:active {
+    background-color: var(--pbs-primary-hover);
+    border-color: var(--pbs-primary-hover);
+    color: var(--pbs-white);
+}
+
+.btn-pbs:focus-visible {
+    outline: 3px solid var(--pbs-primary);
+    outline-offset: 3px;
+}
+
+.btn-pbs .lucide {
+    color: var(--pbs-white);
+    width: 18px;
+    height: 18px;
+}
+
+
+/* ========================================
+   ENCABEZADO CORPORATIVO
+======================================== */
+
+.pbs-header {
+    background-color: var(--pbs-primary);
+    color: var(--pbs-white);
+    width: 100%;
+}
+
+.pbs-header .navbar {
+    min-height: 64px;
+    padding: 8px 0;
+}
+
+.pbs-brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    padding: 0;
+    margin: 0;
+
+    color: var(--pbs-white);
+    text-decoration: none;
+}
+
+.pbs-brand:hover,
+.pbs-brand:focus {
+    color: var(--pbs-white);
+}
+
+.pbs-logo {
+    width: auto;
+    height: 44px;
+    max-width: 85px;
+    object-fit: contain;
+}
+
+.brand-divider {
+    width: 1px;
+    height: 26px;
+    background-color: rgba(255, 255, 255, 0.7);
+}
+
+.brand-name {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--pbs-white);
+}
+
+
+/* ========================================
+   MENÚ DE NAVEGACIÓN
+======================================== */
+
+.pbs-header .navbar-nav {
+    gap: 10px;
+}
+
+.pbs-header .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    padding: 8px 10px;
+
+    color: var(--pbs-white);
+    font-size: 13px;
+    font-weight: 500;
+
+    border-radius: 7px;
+
+    transition: background-color 0.2s ease;
+}
+
+.pbs-header .nav-link:hover,
+.pbs-header .nav-link:focus {
+    color: var(--pbs-white);
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.pbs-header .nav-link:disabled {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.pbs-header .lucide {
+    width: 17px;
+    height: 17px;
+    color: var(--pbs-white);
+}
+
+.pbs-header .navbar-toggler {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 42px;
+    height: 38px;
+
+    padding: 8px;
+
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    border-radius: 6px;
+}
+
+.pbs-header .navbar-toggler .lucide {
+    width: 23px;
+    height: 23px;
+}
+
+.pbs-header .navbar-toggler:focus {
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+}
+
+
+/* ========================================
+   DISEÑO RESPONSIVE - COMPUTADORAS
+======================================== */
+
+@media (min-width: 992px) {
+
+    .pbs-header .navbar-toggler {
+        display: none;
+    }
+
+}
+
+@media (min-width: 1600px) {
+
+    .pbs-container {
+        max-width: 1440px;
+    }
+
+}
+
+
+/* ========================================
+   DISEÑO RESPONSIVE - TABLETS
+======================================== */
+
+@media (max-width: 991.98px) {
+
+    .pbs-container {
+        padding-left: 24px;
+        padding-right: 24px;
+    }
+
+    .pbs-header .navbar-nav {
+        gap: 4px;
+        padding-top: 12px;
+    }
+
+    .pbs-header .nav-link {
+        padding: 12px;
+    }
+
+    .brand-name {
+        font-size: 17px;
+    }
+
+}
+
+
+/* ========================================
+   DISEÑO RESPONSIVE - CELULARES
+======================================== */
+
+@media (max-width: 575.98px) {
+
+    .pbs-container {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .pbs-header .navbar {
+        min-height: 60px;
+    }
+
+    .pbs-logo {
+        height: 38px;
+        max-width: 65px;
+    }
+
+    .pbs-brand {
+        gap: 10px;
+    }
+
+    .brand-divider {
+        height: 22px;
+    }
+
+    .brand-name {
+        font-size: 16px;
+    }
+
+    .btn-pbs {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+}
+
+
+/* ========================================
+   CELULARES PEQUEÑOS
+======================================== */
+
+@media (max-width: 375px) {
+
+    .pbs-container {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .pbs-brand {
+        gap: 8px;
+    }
+
+    .pbs-logo {
+        height: 34px;
+    }
+
+    .brand-name {
+        font-size: 14px;
+    }
+
+}

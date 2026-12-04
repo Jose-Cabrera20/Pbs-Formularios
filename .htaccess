@@ -1,0 +1,20 @@
+# ========================================
+# PROTECCIÓN DEL PROYECTO
+# Solo la carpeta public/ debe ser accesible desde el navegador.
+# ========================================
+
+# No mostrar listados de carpetas ("Index of")
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Bloquear carpetas privadas (403 Prohibido)
+    RewriteRule ^(app|config|database|storage)(/|$) - [F,L]
+
+    # Bloquear archivos ocultos o de configuración (.htaccess, .env, .git...)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Al entrar a la raíz del proyecto, ir a public/
+    RewriteRule ^$ public/ [R=302,L]
+</IfModule>

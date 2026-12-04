@@ -1,0 +1,49 @@
+# Canal de Denuncias – PBS Honduras
+
+Formulario web para presentar denuncias de forma confidencial, anonimizada o anónima.
+Hecho en PHP (sin frameworks), MariaDB/MySQL, Bootstrap 5 y JavaScript.
+
+## Estado
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 1 | Formulario visual | ✅ |
+| 2 | Validación en PHP, sesiones, CSRF, pantalla de revisión | ✅ |
+| 3 | Pantalla de confirmación y consulta por correo/WhatsApp | ✅ |
+| 4 | Base de datos, conexión y modelo | ✅ |
+| 5 | Guardado real de denuncias y evidencias | ⏳ |
+
+## Instalación local (XAMPP)
+
+1. Copiar la carpeta a `C:\xampp\htdocs\pbs-formularios`.
+2. En phpMyAdmin → **Importar** → `database/schema.sql` (sin seleccionar ninguna base).
+   Crea la base `pbs_formularios`, las tablas, el catálogo inicial y el usuario de la aplicación.
+3. Copiar `config/database.example.php` como `config/database.php` y escribir la contraseña.
+4. Abrir `http://localhost:8080/pbs-formularios/public/prueba-conexion.php`: todo debe salir en verde.
+5. Abrir `http://localhost:8080/pbs-formularios/public/`.
+
+Recomendado en `php.ini`: `post_max_size = 60M` (5 archivos de 10 MB).
+
+## Estructura
+
+```
+app/          Controlador, modelo, vistas y arranque (privado)
+config/       Configuración (privado; database.php no se sube)
+database/     schema.sql (privado)
+public/       Única carpeta accesible desde el navegador
+storage/      Evidencias temporales y definitivas (privado; no se sube)
+```
+
+## Seguridad
+
+- Solo `public/` es accesible: el resto está bloqueado con `.htaccess`.
+- Consultas preparadas (PDO), protección CSRF, escape de HTML y validación en el servidor.
+- Las evidencias se revisan por su contenido real y se guardan con nombres aleatorios fuera de `public/`.
+- En modo anónimo la base rechaza guardar datos personales.
+
+## Antes de publicar
+
+- Cambiar `'modo_desarrollo' => false` en `config/app.php`.
+- Borrar `public/prueba-conexion.php`.
+- Usar una contraseña fuerte para el usuario de la base (también en `database/schema.sql`).
+- Incorporar la Política de Privacidad oficial y aprobar categorías y límites con PBS.

@@ -1,0 +1,2 @@
+# No mostrar listados de carpetas (por ejemplo assets/ o vendor/)
+Options -Indexes
