@@ -29,7 +29,9 @@ if ($config['modo_desarrollo']) {
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 
-session_name($config['nombre_sesion']);
+// El panel de administración (public/admin.php) usa su propia sesión,
+// separada de la del formulario público
+session_name(defined('PBS_PANEL') ? $config['panel']['nombre_sesion'] : $config['nombre_sesion']);
 
 session_set_cookie_params([
     'lifetime' => 0,           // Se borra al cerrar el navegador

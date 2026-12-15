@@ -11,7 +11,7 @@ Hecho en PHP (sin frameworks), MariaDB/MySQL, Bootstrap 5 y JavaScript.
 | 2 | Validación en PHP, sesiones, CSRF, pantalla de revisión | ✅ |
 | 3 | Pantalla de confirmación y consulta por correo/WhatsApp | ✅ |
 | 4 | Base de datos, conexión y modelo | ✅ |
-| 5 | Guardado real de denuncias y evidencias | ⏳ |
+| 5 | Guardado real de denuncias y evidencias | ✅ |
 
 ## Instalación local (XAMPP)
 
@@ -32,6 +32,7 @@ config/       Configuración (privado; database.php no se sube)
 database/     schema.sql (privado)
 public/       Única carpeta accesible desde el navegador
 storage/      Evidencias temporales y definitivas (privado; no se sube)
+              evidencias/AAAA/DEN-AAAA-NNNN/  una carpeta por denuncia
 ```
 
 ## Seguridad
@@ -41,7 +42,22 @@ storage/      Evidencias temporales y definitivas (privado; no se sube)
 - Las evidencias se revisan por su contenido real y se guardan con nombres aleatorios fuera de `public/`.
 - En modo anónimo la base rechaza guardar datos personales.
 
+## Revisar denuncias
+
+**Panel de administración:** `http://localhost:8080/pbs-formularios/public/admin.php`
+
+- La primera vez pide crear el administrador (solo desde la misma computadora y solo si no existe ninguno).
+- Listado con resumen por estado, búsqueda (código, persona denunciada o lugar) y filtros por estado, identificación y categoría.
+- Detalle de cada denuncia y evidencias para ver (PDF e imágenes) o descargar.
+- Sesión propia (`PBS_PANEL`), cierre por 15 min de inactividad y bloqueo de 15 min tras 5 intentos fallidos. Valores en `config/app.php` → `panel`.
+- Requiere la tabla `administradores` (incluida en `database/schema.sql`).
+
+También se puede revisar en phpMyAdmin → `pbs_formularios` → `vista_denuncias`.
+Los archivos de cada denuncia están en `storage/evidencias/AAAA/<código>/`.
+
 ## Antes de publicar
+
+- Importar `database/limpiar_pruebas.sql` para borrar las denuncias de prueba y reiniciar la numeración.
 
 - Cambiar `'modo_desarrollo' => false` en `config/app.php`.
 - Borrar `public/prueba-conexion.php`.

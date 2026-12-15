@@ -15,6 +15,9 @@ Options -Indexes
     # Bloquear archivos ocultos o de configuración (.htaccess, .env, .git...)
     RewriteRule (^|/)\. - [F,L]
 
+    # Bloquear documentación y archivos de datos (README.md, .sql, .log...)
+    RewriteRule \.(md|sql|log|bak)$ - [F,NC,L]
+
     # Al entrar a la raíz del proyecto, ir a public/
     RewriteRule ^$ public/ [R=302,L]
 </IfModule>

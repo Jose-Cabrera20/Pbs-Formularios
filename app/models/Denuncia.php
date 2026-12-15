@@ -6,7 +6,7 @@
  * ========================================
  * Todo lo que habla con la base de datos sobre denuncias:
  *   - catalogo():  categorías y tipos activos para el formulario.
- *   - registrar(): guarda una denuncia y sus evidencias (Fase 5).
+ *   - registrar(): guarda una denuncia y sus evidencias.
  *
  * Todas las consultas son preparadas: los datos del usuario nunca
  * se mezclan con el SQL.
@@ -58,11 +58,17 @@ final class Denuncia
      * Guarda la denuncia y sus evidencias en una sola transacción:
      * si algo falla, no queda nada guardado (ni se consume un número).
      *
-     * @param array $datos     Datos ya validados por el controlador.
-     * @param array $adjuntos  [ ['nombre','archivo','extension','mime','tamano'], ... ]
+     * Las evidencias se registran como "año/código/archivo" (ej.:
+     * 2026/DEN-2026-0001/a1b2...pdf), relativo a storage/evidencias.
+     *
+     * @param array         $datos          Datos ya validados por el controlador.
+     * @param array         $adjuntos       [ ['nombre','archivo','extension','mime','tamano'], ... ]
+     * @param callable|null $moverArchivos  function (int $anio, string $codigo): void
+     *                                      Se llama antes de confirmar; si lanza un
+     *                                      error, no se guarda nada.
      * @return array ['id' => int, 'codigo' => string, 'creada_en' => string]
      */
-    public function registrar(array $datos, array $adjuntos): array
+    public function registrar(array $datos, array $adjuntos, ?callable $moverArchivos = null): array
     {
         $this->pdo->beginTransaction();
 
@@ -106,7 +112,13 @@ final class Denuncia
 
             $id = (int) $this->pdo->lastInsertId();
 
-            $this->registrarEvidencias($id, $adjuntos);
+            $this->registrarEvidencias($id, "{$anio}/{$codigo}", $adjuntos);
+
+            // Mover los archivos físicos dentro de la transacción:
+            // si falla, se deshace también el registro en la base
+            if ($moverArchivos !== null) {
+                $moverArchivos($anio, $codigo);
+            }
 
             $creada = $this->pdo->prepare('SELECT creada_en FROM denuncias WHERE id = ?');
             $creada->execute([$id]);
@@ -179,7 +191,7 @@ final class Denuncia
         return [$anio, (int) $consulta->fetchColumn()];
     }
 
-    private function registrarEvidencias(int $denunciaId, array $adjuntos): void
+    private function registrarEvidencias(int $denunciaId, string $carpeta, array $adjuntos): void
     {
         if (!$adjuntos) {
             return;
@@ -194,7 +206,7 @@ final class Denuncia
             $consulta->execute([
                 $denunciaId,
                 $adjunto['nombre'],
-                $adjunto['archivo'],
+                $carpeta . '/' . $adjunto['archivo'],
                 $adjunto['extension'],
                 $adjunto['mime'],
                 $adjunto['tamano'],

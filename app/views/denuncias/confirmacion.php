@@ -1,7 +1,7 @@
 <?php
 /*
  * Pantalla 3: Confirmación.
- * Variables: $confirmacion (codigo, fecha, modo, demo)
+ * Variables: $confirmacion (codigo, fecha, modo, identificacion)
  */
 
 $paso = 3;
@@ -24,17 +24,6 @@ $esAnonimo = in_array($confirmacion['identificacion'] ?? '', ['anonima', 'anonim
         <div class="col-lg-8">
 
             <div class="form-panel confirmation-panel">
-
-                <?php if (!empty($confirmacion['demo'])): ?>
-                    <div class="alert alert-warning form-alert text-start" role="status">
-                        <i data-lucide="flask-conical"></i>
-                        <div>
-                            <strong>Versión de desarrollo.</strong>
-                            El código y la fecha son de ejemplo: la denuncia no se guardó.
-                            El registro real se programará con la base de datos (Fases 4 y 5).
-                        </div>
-                    </div>
-                <?php endif; ?>
 
                 <div class="success-icon" aria-hidden="true">
                     <i data-lucide="circle-check"></i>

@@ -99,7 +99,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const categoria = document.getElementById("categoria");
     const tipo = document.getElementById("tipo");
 
-    // La lista viene de config/catalogo.php (atributo data-tipos)
+    // La lista viene de la base de datos (tablas categorias y tipos_denuncia), vía el atributo data-tipos
     const tiposDenuncia = JSON.parse(tipo.dataset.tipos || "{}");
 
     function llenarTipos(seleccionado) {

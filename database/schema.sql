@@ -219,6 +219,30 @@ INNER JOIN (
 
 
 -- --------------------------------------------------------
+-- ADMINISTRADORES DEL PANEL (public/admin.php)
+-- La contraseña se guarda cifrada con password_hash() de PHP,
+-- nunca en texto plano. El primer administrador se crea desde
+-- el propio panel: solo si no existe ninguno y solo desde la
+-- computadora donde corre el servidor.
+-- --------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS administradores (
+    id                 SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    usuario            VARCHAR(50)  NOT NULL,
+    nombre             VARCHAR(100) NOT NULL,
+    contrasena         VARCHAR(255) NOT NULL,
+    activo             TINYINT(1)   NOT NULL DEFAULT 1,
+    intentos_fallidos  TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    bloqueado_hasta    DATETIME     NULL,
+    ultimo_acceso      DATETIME     NULL,
+    creado_en          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_administradores_usuario (usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
 -- USUARIO DE LA APLICACIÓN
 -- Solo puede leer, agregar, modificar y borrar filas de esta base;
 -- no puede crear ni eliminar tablas.

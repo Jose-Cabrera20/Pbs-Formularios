@@ -15,11 +15,6 @@ return [
     // true durante el desarrollo local: muestra errores de PHP en pantalla
     'modo_desarrollo' => true,
 
-    // true: muestra en la confirmación la franja amarilla de "versión de desarrollo".
-    // Apagada para las pruebas con usuarios. Recordatorio: hasta la Fase 5
-    // las denuncias NO se guardan aunque la pantalla diga "enviada".
-    'aviso_demo' => false,
-
     // Canales para consultar el estado de una denuncia con su código
     'contacto' => [
         'correo'           => 'reportesydenunciashn@pbs.group',
@@ -29,6 +24,16 @@ return [
 
     // Nombre de la cookie de sesión
     'nombre_sesion' => 'PBS_DENUNCIAS',
+
+    // Panel de administración (public/admin.php)
+    'panel' => [
+        'nombre_sesion'       => 'PBS_PANEL', // Cookie distinta a la del formulario
+        'minutos_inactividad' => 15,          // Cierra la sesión si no se usa
+        'intentos_maximos'    => 5,           // Intentos fallidos antes de bloquear
+        'minutos_bloqueo'     => 15,          // Duración del bloqueo
+        'contrasena_minima'   => 10,          // Caracteres mínimos de la contraseña
+        'por_pagina'          => 20,          // Denuncias por página en el listado
+    ],
 
     // Evidencias
     'adjuntos' => [

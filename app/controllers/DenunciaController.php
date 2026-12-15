@@ -8,7 +8,7 @@
  *   1. formulario()  Muestra el formulario (vacío o con datos guardados).
  *   2. revisar()     Recibe el POST, valida y guarda temporalmente.
  *   3. revision()    Muestra el resumen para confirmar.
- *   4. enviar()      Registra la denuncia (se completa en las Fases 4 y 5).
+ *   4. enviar()      Guarda la denuncia y mueve las evidencias a storage/evidencias.
  *   5. confirmacion() Muestra el código de seguimiento una sola vez.
  *   6. finalizar()   Limpia la sesión y vuelve a un formulario vacío.
  *
@@ -159,25 +159,95 @@ class DenunciaController
             redirigir('formulario');
         }
 
-        $datos = $_SESSION['denuncia']['datos'];
+        $datos    = $_SESSION['denuncia']['datos'];
+        $adjuntos = $_SESSION['denuncia']['adjuntos'];
+        $origen   = $this->carpetaTemporal();
 
-        // ----------------------------------------------------------
-        // MODO DEMOSTRACIÓN (Fase 3): todavía no existe la base de datos.
-        // En las Fases 4 y 5 aquí se guardará la denuncia, se moverán las
-        // evidencias a storage/evidencias y el código vendrá de la base.
-        // Mientras tanto, el código es de ejemplo y no se guarda nada.
-        // ----------------------------------------------------------
-        $codigo = 'DEN-' . date('Y') . '-' . str_pad((string) random_int(1, 9999), 4, '0', STR_PAD_LEFT);
+        // Las evidencias temporales se borran a las 3 horas: si alguna ya
+        // no está, se quita de la lista y se avisa antes de guardar
+        $faltantes = [];
+
+        foreach ($adjuntos as $id => $adjunto) {
+            if (!is_file($origen . '/' . $adjunto['archivo'])) {
+                $faltantes[] = $adjunto['nombre'];
+                unset($_SESSION['denuncia']['adjuntos'][$id]);
+            }
+        }
+
+        if ($faltantes) {
+            flash_guardar(
+                'aviso',
+                'Estos archivos ya no están disponibles porque pasó mucho tiempo: ' .
+                implode(', ', $faltantes) . '. Vuelve a adjuntarlos desde "Editar" o envía sin ellos.'
+            );
+            redirigir('revision');
+        }
+
+        $movidos = [];   // destino => origen, para poder regresarlos si algo falla
+        $destino = null;
+
+        try {
+
+            $resultado = (new Denuncia(Database::conexion()))->registrar(
+                $datos,
+                array_values($adjuntos),
+                function (int $anio, string $codigo) use ($adjuntos, $origen, &$movidos, &$destino): void {
+
+                    if (!$adjuntos) {
+                        return;
+                    }
+
+                    // Una carpeta por denuncia: storage/evidencias/2026/DEN-2026-0001/
+                    $destino = $this->config['rutas']['evidencias'] . "/{$anio}/{$codigo}";
+
+                    if (!is_dir($destino) && !mkdir($destino, 0750, true)) {
+                        throw new RuntimeException("No se pudo crear la carpeta de evidencias {$codigo}.");
+                    }
+
+                    foreach ($adjuntos as $adjunto) {
+
+                        $de = $origen . '/' . $adjunto['archivo'];
+                        $a  = $destino . '/' . $adjunto['archivo'];
+
+                        if (!rename($de, $a)) {
+                            throw new RuntimeException("No se pudo mover una evidencia de {$codigo}.");
+                        }
+
+                        $movidos[$a] = $de;
+                    }
+                }
+            );
+
+        } catch (Throwable $error) {
+
+            // Nada quedó en la base: regresar los archivos a su lugar
+            foreach ($movidos as $nuevo => $original) {
+                @rename($nuevo, $original);
+            }
+
+            if ($destino !== null && is_dir($destino) && !glob($destino . '/*')) {
+                @rmdir($destino);
+            }
+
+            error_log('[Canal de denuncias] Error al registrar: ' . $error->getMessage());
+
+            flash_guardar(
+                'aviso',
+                'No pudimos enviar tu denuncia en este momento. Tu información sigue aquí: ' .
+                'inténtalo de nuevo en unos minutos.'
+            );
+
+            redirigir('revision');
+        }
 
         $_SESSION['confirmacion'] = [
-            'codigo' => $codigo,
-            'fecha'  => date('d/m/Y'),
-            'modo'   => self::NOMBRES_MODOS[$datos['identificacion']],
+            'codigo'         => $resultado['codigo'],
+            'fecha'          => date('d/m/Y', strtotime($resultado['creada_en']) ?: time()),
+            'modo'           => self::NOMBRES_MODOS[$datos['identificacion']],
             'identificacion' => $datos['identificacion'],
-            'demo'   => $this->config['aviso_demo'],
         ];
 
-        // La denuncia ya no debe quedar en la sesión ni en la carpeta temporal
+        // La denuncia ya está guardada: se limpia la sesión y la carpeta temporal
         $this->descartarBorrador();
 
         redirigir('confirmacion');
@@ -305,8 +375,10 @@ class DenunciaController
 
             if ($datos['telefono'] === '') {
                 $errores['telefono'] = 'Escribe tu número de teléfono.';
-            } elseif (!preg_match('/^[0-9+()\-\s]{7,25}$/', $datos['telefono'])) {
+            } elseif (!preg_match('/^[0-9+()\-\s]{1,25}$/', $datos['telefono'])) {
                 $errores['telefono'] = 'El teléfono solo puede contener números, espacios, +, - y paréntesis.';
+            } elseif (strlen(preg_replace('/\D/', '', $datos['telefono'])) < 7) {
+                $errores['telefono'] = 'El teléfono debe tener al menos 7 dígitos.';
             }
         }
 

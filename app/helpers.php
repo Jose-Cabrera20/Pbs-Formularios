@@ -106,6 +106,20 @@ function fecha_corta(?string $fecha): string
 }
 
 /**
+ * Convierte 2026-12-03 14:05:09 en 03/12/2026 14:05.
+ */
+function fecha_hora(?string $fechaHora): string
+{
+    if (!$fechaHora) {
+        return '';
+    }
+
+    $objeto = DateTime::createFromFormat('Y-m-d H:i:s', $fechaHora);
+
+    return $objeto ? $objeto->format('d/m/Y H:i') : '';
+}
+
+/**
  * Convierte bytes en un texto legible (KB o MB).
  */
 function tamano_legible(int $bytes): string
