@@ -10,7 +10,7 @@
     </div>
 
     <p>
-        Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+        Protegemos tu identidad y la información que compartes mediante medidas de seguridad que resguardan la confidencialidad de tu denuncia durante todo el proceso.
     </p>
 
 </div>

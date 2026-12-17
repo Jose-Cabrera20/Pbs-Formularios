@@ -2,7 +2,7 @@
 -- LIMPIAR DENUNCIAS DE PRUEBA
 -- ========================================================
 --
--- ⚠ BORRA TODAS LAS DENUNCIAS Y EVIDENCIAS REGISTRADAS
+-- ⚠ BORRA TODAS LAS DENUNCIAS, EVIDENCIAS E HISTORIAL REGISTRADOS
 --   y reinicia la numeración (la siguiente será DEN-AAAA-0001).
 --   Úsalo SOLO antes de publicar, para quitar las pruebas.
 --   No se puede deshacer.
@@ -22,10 +22,12 @@ USE pbs_formularios;
 
 -- Se usa DELETE (no TRUNCATE): MariaDB no permite TRUNCATE en una
 -- tabla referenciada por una llave foránea, aunque se desactiven.
+DELETE FROM historial_estados;
 DELETE FROM evidencias;
 DELETE FROM denuncias;
 DELETE FROM contador_codigos;
 
 -- Los ids internos vuelven a empezar en 1
+ALTER TABLE historial_estados AUTO_INCREMENT = 1;
 ALTER TABLE evidencias AUTO_INCREMENT = 1;
 ALTER TABLE denuncias AUTO_INCREMENT = 1;

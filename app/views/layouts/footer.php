@@ -38,7 +38,7 @@
                     </div>
 
                     <p class="contact-note">
-                        Si presentaste tu denuncia de forma anónima o anonimizada, ten en cuenta que tu
+                        Si presentaste tu denuncia de forma anónima, ten en cuenta que tu
                         correo o número de WhatsApp pueden identificarte al escribirnos.
                     </p>
 

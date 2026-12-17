@@ -20,7 +20,6 @@ final class ConsultaDenuncias
 
     public const MODOS = [
         'confidencial' => 'Confidencial',
-        'anonimizada'  => 'Anonimizada',
         'anonima'      => 'Anónima',
     ];
 

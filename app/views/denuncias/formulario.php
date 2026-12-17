@@ -26,11 +26,6 @@ $modos = [
         'titulo' => 'Confidencial',
         'texto' => 'Tu identidad será conocida únicamente por el personal autorizado.',
     ],
-    'anonimizada' => [
-        'icono' => 'user-round',
-        'titulo' => 'Anonimizada',
-        'texto' => 'Tus datos serán tratados para reducir el riesgo de identificación.',
-    ],
     'anonima' => [
         'icono' => 'eye-off',
         'titulo' => 'Anónima',
@@ -83,7 +78,7 @@ $tiposPorCategoria = array_map(fn($categoria) => $categoria['tipos'], $catalogo)
 
                             <?php foreach ($modos as $clave => $info): ?>
 
-                                <div class="col-md-4">
+                                <div class="col-md-6">
 
                                     <label class="identification-card<?= $modo === $clave ? ' selected' : '' ?>">
 

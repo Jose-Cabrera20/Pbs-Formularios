@@ -12,7 +12,7 @@ $mensajeConsulta = 'Hola, quiero consultar el estado de mi denuncia. '
 
 $asuntoConsulta = 'Consulta de denuncia ' . $confirmacion['codigo'];
 
-$esAnonimo = in_array($confirmacion['identificacion'] ?? '', ['anonima', 'anonimizada'], true);
+$esAnonimo = ($confirmacion['identificacion'] ?? '') === 'anonima';
 ?>
 <main class="pbs-container pb-5">
 

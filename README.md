@@ -1,6 +1,6 @@
 # Canal de Denuncias – PBS Honduras
 
-Formulario web para presentar denuncias de forma confidencial, anonimizada o anónima.
+Formulario web para presentar denuncias de forma confidencial o anónima.
 Hecho en PHP (sin frameworks), MariaDB/MySQL, Bootstrap 5 y JavaScript.
 
 ## Estado
@@ -49,8 +49,9 @@ storage/      Evidencias temporales y definitivas (privado; no se sube)
 - La primera vez pide crear el administrador (solo desde la misma computadora y solo si no existe ninguno).
 - Listado con resumen por estado, búsqueda (código, persona denunciada o lugar) y filtros por estado, identificación y categoría.
 - Detalle de cada denuncia y evidencias para ver (PDF e imágenes) o descargar.
+- Cambio de estado (Recibida, En revisión, Cerrada) desde el detalle, con confirmación. El comentario es obligatorio al cerrar o al reabrir una cerrada. Cada cambio queda en el historial (tabla `historial_estados`) con quién, cuándo y por qué.
 - Sesión propia (`PBS_PANEL`), cierre por 15 min de inactividad y bloqueo de 15 min tras 5 intentos fallidos. Valores en `config/app.php` → `panel`.
-- Requiere la tabla `administradores` (incluida en `database/schema.sql`).
+- Requiere las tablas `administradores` e `historial_estados` (incluidas en `database/schema.sql`).
 
 También se puede revisar en phpMyAdmin → `pbs_formularios` → `vista_denuncias`.
 Los archivos de cada denuncia están en `storage/evidencias/AAAA/<código>/`.

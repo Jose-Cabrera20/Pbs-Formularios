@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS denuncias (
     anio                SMALLINT UNSIGNED NOT NULL,
     numero              INT UNSIGNED NOT NULL,
 
-    identificacion      ENUM('confidencial', 'anonimizada', 'anonima') NOT NULL,
+    identificacion      ENUM('confidencial', 'anonima') NOT NULL,
     tipo_id             SMALLINT UNSIGNED NOT NULL,
 
     -- Datos personales (NULL en modo anónimo)
@@ -239,6 +239,38 @@ CREATE TABLE IF NOT EXISTS administradores (
 
     PRIMARY KEY (id),
     UNIQUE KEY uk_administradores_usuario (usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+-- HISTORIAL DE ESTADOS
+-- Cada cambio de estado hecho desde el panel: quién, cuándo y por qué.
+-- Se guarda también el nombre del administrador, para que el historial
+-- siga siendo legible aunque esa cuenta se borre después (su id queda
+-- en NULL). Si se borra una denuncia, se borra su historial.
+-- --------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS historial_estados (
+    id                    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    denuncia_id           INT UNSIGNED NOT NULL,
+    estado_anterior       ENUM('recibida', 'en_revision', 'cerrada') NOT NULL,
+    estado_nuevo          ENUM('recibida', 'en_revision', 'cerrada') NOT NULL,
+    comentario            VARCHAR(1000) NULL,
+    administrador_id      SMALLINT UNSIGNED NULL,
+    administrador_nombre  VARCHAR(100) NOT NULL,
+    creado_en             DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_historial_denuncia (denuncia_id, creado_en),
+    KEY idx_historial_administrador (administrador_id),
+
+    CONSTRAINT fk_historial_denuncia
+        FOREIGN KEY (denuncia_id) REFERENCES denuncias (id)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+
+    CONSTRAINT fk_historial_administrador
+        FOREIGN KEY (administrador_id) REFERENCES administradores (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

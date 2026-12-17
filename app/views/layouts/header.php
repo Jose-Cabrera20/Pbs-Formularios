@@ -70,20 +70,6 @@
                         </li>
 
                         <li class="nav-item">
-                            <button type="button" class="nav-link" disabled>
-                                <i data-lucide="info"></i>
-                                Sobre el canal
-                            </button>
-                        </li>
-
-                        <li class="nav-item">
-                            <button type="button" class="nav-link" disabled>
-                                <i data-lucide="circle-help"></i>
-                                Preguntas frecuentes
-                            </button>
-                        </li>
-
-                        <li class="nav-item">
                             <button type="button" class="nav-link"
                                     data-bs-toggle="modal"
                                     data-bs-target="#modalContacto">

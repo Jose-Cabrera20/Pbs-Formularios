@@ -4,7 +4,7 @@
  * ========================================
  * CONTROLADOR DEL PANEL DE ADMINISTRACIÓN
  * ========================================
- * Inicio de sesión, listado, detalle y descarga de evidencias.
+ * Inicio de sesión, listado, detalle, cambio de estado y descarga de evidencias.
  * Todas las pantallas, salvo "entrar" y "configurar", exigen sesión.
  */
 
@@ -23,6 +23,7 @@ final class AdminController
 
     private ?Administrador $administradores = null;
     private ?ConsultaDenuncias $consulta = null;
+    private ?GestionDenuncias $gestion = null;
 
     public function __construct(private array $config)
     {
@@ -234,16 +235,98 @@ final class AdminController
             $this->noEncontrado($usuario, 'La denuncia que buscas no existe.');
         }
 
+        $id = (int) $denuncia['id'];
+
         $this->mostrar('detalle', [
             'titulo'      => $denuncia['codigo'],
             'usuario'     => $usuario,
             'denuncia'    => $denuncia,
-            'evidencias'  => $this->consulta()->evidencias((int) $denuncia['id']),
+            'evidencias'  => $this->consulta()->evidencias($id),
+            'historial'   => $this->gestion()->historial($id),
             'estados'     => ConsultaDenuncias::ESTADOS,
             'modos'       => ConsultaDenuncias::MODOS,
             'visibles'    => self::VISIBLES,
             'volver'      => $this->urlVolver(),
+            'urlEstado'   => $this->urlDenuncia('estado', $id),
+            'largoComentario' => GestionDenuncias::LARGO_COMENTARIO,
+
+            // Resultado del último cambio de estado (mensajes de una sola vez)
+            'estadoOk'         => flash_obtener('estado_ok'),
+            'estadoError'      => flash_obtener('estado_error'),
+            'estadoElegido'    => flash_obtener('estado_elegido'),
+            'comentarioPrevio' => flash_obtener('estado_comentario', ''),
         ]);
+    }
+
+
+    // ========================================
+    // CAMBIO DE ESTADO
+    // ========================================
+
+    /**
+     * Cambia el estado de una denuncia y lo anota en el historial.
+     * Se puede pasar a cualquier estado; el comentario es obligatorio
+     * al cerrar una denuncia y al reabrir una cerrada.
+     */
+    public function cambiarEstado(): void
+    {
+        $usuario = $this->exigirSesion();
+
+        $id     = (int) ($_GET['id'] ?? 0);
+        $volver = $this->urlDenuncia('ver', $id);
+
+        if (!csrf_valido()) {
+            flash_guardar('estado_error', 'La sesión expiró. Vuelve a intentarlo.');
+            $this->irUrl($volver);
+        }
+
+        $denuncia = $this->consulta()->buscar($id);
+
+        if (!$denuncia) {
+            $this->noEncontrado($usuario, 'La denuncia que buscas no existe.');
+        }
+
+        $texto = fn(string $clave): string => is_string($_POST[$clave] ?? null) ? trim($_POST[$clave]) : '';
+
+        $nuevo      = $texto('estado');
+        $esperado   = $texto('estado_actual');
+        $comentario = str_replace(["\r\n", "\r"], "\n", $texto('comentario'));
+        $actual     = $denuncia['estado'];
+        $estados    = ConsultaDenuncias::ESTADOS;
+
+        $error = null;
+
+        if (!isset($estados[$nuevo])) {
+            $error = 'Selecciona un estado válido.';
+        } elseif ($esperado !== $actual) {
+            $error = 'El estado de esta denuncia cambió mientras la revisabas. Revisa el historial e inténtalo de nuevo.';
+        } elseif ($nuevo === $actual) {
+            $error = 'La denuncia ya está en estado "' . $estados[$actual] . '".';
+        } elseif ($comentario === '' && $actual === 'cerrada') {
+            $error = 'Escribe un comentario explicando por qué se reabre la denuncia.';
+        } elseif ($comentario === '' && $nuevo === 'cerrada') {
+            $error = 'Escribe un comentario explicando cómo se resolvió la denuncia.';
+        } elseif (mb_strlen($comentario) > GestionDenuncias::LARGO_COMENTARIO) {
+            $error = 'El comentario admite como máximo ' . GestionDenuncias::LARGO_COMENTARIO . ' caracteres.';
+        }
+
+        if ($error === null) {
+
+            $guardado = $this->gestion()->cambiarEstado($id, $actual, $nuevo, $comentario, $usuario);
+
+            if ($guardado) {
+                flash_guardar('estado_ok', 'Estado actualizado: ' . $estados[$actual] . ' → ' . $estados[$nuevo] . '.');
+                $this->irUrl($volver);
+            }
+
+            $error = 'El estado de esta denuncia cambió mientras la revisabas. Revisa el historial e inténtalo de nuevo.';
+        }
+
+        flash_guardar('estado_error', $error);
+        flash_guardar('estado_elegido', isset($estados[$nuevo]) ? $nuevo : null);
+        flash_guardar('estado_comentario', mb_substr($comentario, 0, GestionDenuncias::LARGO_COMENTARIO));
+
+        $this->irUrl($volver);
     }
 
 
@@ -417,20 +500,42 @@ final class AdminController
      */
     private function urlVolver(): string
     {
-        $parametros = array_filter([
+        $parametros = $this->parametrosListado();
+
+        return 'admin.php' . ($parametros ? '?' . http_build_query($parametros) : '');
+    }
+
+    /**
+     * Enlace a una acción sobre una denuncia (ver, estado) que conserva
+     * los filtros del listado para poder volver a él.
+     */
+    private function urlDenuncia(string $accion, int $id): string
+    {
+        return 'admin.php?' . http_build_query(['accion' => $accion, 'id' => $id] + $this->parametrosListado());
+    }
+
+    /**
+     * Filtros y página del listado que vienen en la dirección.
+     */
+    private function parametrosListado(): array
+    {
+        return array_filter([
             'busqueda'  => $_GET['busqueda'] ?? '',
             'estado'    => $_GET['estado'] ?? '',
             'modo'      => $_GET['modo'] ?? '',
             'categoria' => $_GET['categoria'] ?? '',
             'pagina'    => $_GET['pagina'] ?? '',
         ], fn($valor) => is_string($valor) && $valor !== '');
-
-        return 'admin.php' . ($parametros ? '?' . http_build_query($parametros) : '');
     }
 
     private function ir(string $accion): never
     {
-        header('Location: admin.php?accion=' . rawurlencode($accion), true, 303);
+        $this->irUrl('admin.php?accion=' . rawurlencode($accion));
+    }
+
+    private function irUrl(string $url): never
+    {
+        header('Location: ' . $url, true, 303);
         exit;
     }
 
@@ -453,5 +558,10 @@ final class AdminController
     private function consulta(): ConsultaDenuncias
     {
         return $this->consulta ??= new ConsultaDenuncias(Database::conexion());
+    }
+
+    private function gestion(): GestionDenuncias
+    {
+        return $this->gestion ??= new GestionDenuncias(Database::conexion());
     }
 }

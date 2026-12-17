@@ -1,7 +1,9 @@
 <?php
 /*
  * Detalle de una denuncia con sus evidencias.
- * Variables: $denuncia, $evidencias, $estados, $modos, $visibles, $volver
+ * Variables: $denuncia, $evidencias, $historial, $estados, $modos, $visibles,
+ *            $volver, $urlEstado, $largoComentario,
+ *            $estadoOk, $estadoError, $estadoElegido, $comentarioPrevio
  */
 
 $modo    = $denuncia['identificacion'];
@@ -13,6 +15,19 @@ $iconoArchivo = fn(string $extension): string => match (strtolower($extension)) 
     'jpg', 'jpeg', 'png' => 'image',
     'pdf'                => 'file-text',
     default              => 'file',
+};
+
+$estadoActual = $denuncia['estado'];
+
+// Estado preseleccionado en la tarjeta de gestión: el que se intentó
+// elegir si hubo un error, o el siguiente paso natural.
+$siguiente = ['recibida' => 'en_revision', 'en_revision' => 'cerrada', 'cerrada' => 'en_revision'];
+$elegido   = $estadoElegido ?? $siguiente[$estadoActual] ?? $estadoActual;
+
+$iconoEstado = fn(string $estado): string => match ($estado) {
+    'en_revision' => 'search',
+    'cerrada'     => 'circle-check',
+    default       => 'mail-open',
 };
 ?>
 <main class="pbs-container panel-main">
@@ -37,6 +52,20 @@ $iconoArchivo = fn(string $extension): string => match (strtolower($extension)) 
         </div>
 
     </div>
+
+    <?php if ($estadoOk): ?>
+        <div class="alert alert-success panel-alert" role="status">
+            <i data-lucide="circle-check"></i>
+            <span><?= e($estadoOk) ?></span>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($estadoError): ?>
+        <div class="alert alert-danger panel-alert" role="alert">
+            <i data-lucide="circle-alert"></i>
+            <span><?= e($estadoError) ?></span>
+        </div>
+    <?php endif; ?>
 
     <div class="row g-4 align-items-start">
 
@@ -142,6 +171,64 @@ $iconoArchivo = fn(string $extension): string => match (strtolower($extension)) 
 
             </section>
 
+            <!-- HISTORIAL DE ESTADOS -->
+            <section class="panel-card detail-card">
+
+                <h2 class="detail-title">
+                    <i data-lucide="history"></i>
+                    Historial
+                </h2>
+
+                <ol class="timeline">
+
+                    <?php foreach ($historial as $cambio): ?>
+
+                        <li class="timeline-item">
+
+                            <span class="timeline-dot estado-<?= e($cambio['estado_nuevo']) ?>" aria-hidden="true">
+                                <i data-lucide="<?= e($iconoEstado($cambio['estado_nuevo'])) ?>"></i>
+                            </span>
+
+                            <div class="timeline-body">
+
+                                <div class="timeline-title">
+                                    <span class="badge-estado estado-<?= e($cambio['estado_anterior']) ?>"><?= e($estados[$cambio['estado_anterior']] ?? $cambio['estado_anterior']) ?></span>
+                                    <i data-lucide="arrow-right" class="timeline-arrow" aria-label="a"></i>
+                                    <span class="badge-estado estado-<?= e($cambio['estado_nuevo']) ?>"><?= e($estados[$cambio['estado_nuevo']] ?? $cambio['estado_nuevo']) ?></span>
+                                </div>
+
+                                <div class="timeline-meta">
+                                    <?= e(fecha_hora($cambio['creado_en'])) ?> · <?= e($cambio['administrador_nombre']) ?>
+                                </div>
+
+                                <?php if ($cambio['comentario'] !== null && $cambio['comentario'] !== ''): ?>
+                                    <p class="timeline-comment"><?= nl2br(e($cambio['comentario'])) ?></p>
+                                <?php endif; ?>
+
+                            </div>
+
+                        </li>
+
+                    <?php endforeach; ?>
+
+                    <!-- Punto de partida: la denuncia llega por el canal -->
+                    <li class="timeline-item">
+
+                        <span class="timeline-dot estado-recibida" aria-hidden="true">
+                            <i data-lucide="inbox"></i>
+                        </span>
+
+                        <div class="timeline-body">
+                            <div class="timeline-title">Denuncia recibida por el canal</div>
+                            <div class="timeline-meta"><?= e(fecha_hora($denuncia['creada_en'])) ?></div>
+                        </div>
+
+                    </li>
+
+                </ol>
+
+            </section>
+
         </div>
 
         <div class="col-lg-4">
@@ -175,6 +262,58 @@ $iconoArchivo = fn(string $extension): string => match (strtolower($extension)) 
 
             </section>
 
+            <!-- GESTIÓN: CAMBIO DE ESTADO -->
+            <section class="panel-card detail-card">
+
+                <h2 class="detail-title">
+                    <i data-lucide="clipboard-check"></i>
+                    Gestión
+                </h2>
+
+                <form method="post" action="<?= e($urlEstado) ?>" id="formEstado" novalidate
+                      data-actual="<?= e($estadoActual) ?>"
+                      data-estados="<?= e(json_encode($estados, JSON_UNESCAPED_UNICODE)) ?>">
+
+                    <?= csrf_campo() ?>
+
+                    <input type="hidden" name="estado_actual" value="<?= e($estadoActual) ?>">
+
+                    <div class="mb-3">
+                        <label for="nuevoEstado" class="form-label">Cambiar estado a</label>
+                        <select class="form-select" id="nuevoEstado" name="estado">
+                            <?php foreach ($estados as $clave => $nombre): ?>
+                                <option value="<?= e($clave) ?>"
+                                    <?= $clave === $elegido ? 'selected' : '' ?>
+                                    <?= $clave === $estadoActual ? 'disabled' : '' ?>>
+                                    <?= e($nombre) ?><?= $clave === $estadoActual ? ' (actual)' : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="comentario" class="form-label">
+                            Comentario
+                            <span class="required" id="comentarioObligatorio" hidden>*</span>
+                        </label>
+                        <textarea class="form-control" id="comentario" name="comentario" rows="4"
+                                  maxlength="<?= (int) $largoComentario ?>"
+                                  aria-describedby="ayudaComentario"
+                                  placeholder="Ej.: Se asignó a Recursos Humanos para su investigación."><?= e($comentarioPrevio) ?></textarea>
+                        <div class="form-text" id="ayudaComentario">
+                            Obligatorio al cerrar una denuncia o al reabrir una cerrada.
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-pbs w-100">
+                        <i data-lucide="refresh-cw"></i>
+                        Actualizar estado
+                    </button>
+
+                </form>
+
+            </section>
+
             <!-- DENUNCIANTE -->
             <section class="panel-card detail-card">
 
@@ -191,13 +330,6 @@ $iconoArchivo = fn(string $extension): string => match (strtolower($extension)) 
                     </div>
 
                 <?php else: ?>
-
-                    <?php if ($modo === 'anonimizada'): ?>
-                        <div class="anon-note anon-note-warning">
-                            <i data-lucide="shield-alert"></i>
-                            <p>Modo anonimizado: trata estos datos con reserva. El procedimiento definitivo está pendiente de aprobación.</p>
-                        </div>
-                    <?php endif; ?>
 
                     <dl class="detail-list detail-list-single">
 
@@ -221,6 +353,37 @@ $iconoArchivo = fn(string $extension): string => match (strtolower($extension)) 
                 <?php endif; ?>
 
             </section>
+
+        </div>
+
+    </div>
+
+    <!-- CONFIRMACIÓN DEL CAMBIO DE ESTADO -->
+    <div class="modal fade" id="modalEstado" tabindex="-1" aria-labelledby="tituloModalEstado" aria-hidden="true">
+
+        <div class="modal-dialog modal-dialog-centered">
+
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="tituloModalEstado">Confirmar cambio de estado</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+                    <p class="mb-0">
+                        ¿Cambiar <strong><?= e($denuncia['codigo']) ?></strong>
+                        de <strong id="modalDesde"></strong> a <strong id="modalHacia"></strong>?
+                        Quedará registrado en el historial con tu nombre.
+                    </p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-pbs" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-pbs" id="confirmarEstado">Sí, cambiar</button>
+                </div>
+
+            </div>
 
         </div>
 

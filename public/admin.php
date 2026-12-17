@@ -11,6 +11,7 @@
  *                                        (solo si no existe ninguno y
  *                                        solo desde esta computadora)
  *   admin.php?accion=ver&id=N          → detalle de una denuncia
+ *   admin.php?accion=estado&id=N (POST)→ cambiar el estado de una denuncia
  *   admin.php?accion=evidencia&id=N    → ver o descargar un adjunto
  *   admin.php?accion=salir     (POST)  → cerrar sesión
  *
@@ -25,6 +26,7 @@ define('PBS_PANEL', true);
 require_once __DIR__ . '/../app/bootstrap.php';
 require_once __DIR__ . '/../app/models/Administrador.php';
 require_once __DIR__ . '/../app/models/ConsultaDenuncias.php';
+require_once __DIR__ . '/../app/models/GestionDenuncias.php';
 require_once __DIR__ . '/../app/controllers/AdminController.php';
 
 // El panel no se puede mostrar dentro de otra página ni indexar en buscadores
@@ -51,6 +53,10 @@ try {
 
         case 'ver':
             $controlador->ver();
+            break;
+
+        case 'estado':
+            $esPost ? $controlador->cambiarEstado() : $controlador->ver();
             break;
 
         case 'evidencia':

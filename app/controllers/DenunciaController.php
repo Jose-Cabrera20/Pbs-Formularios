@@ -20,11 +20,10 @@ declare(strict_types=1);
 
 class DenunciaController
 {
-    private const MODOS = ['confidencial', 'anonimizada', 'anonima'];
+    private const MODOS = ['confidencial', 'anonima'];
 
     private const NOMBRES_MODOS = [
         'confidencial' => 'Confidencial',
-        'anonimizada'  => 'Anonimizada',
         'anonima'      => 'Anónima',
     ];
 
