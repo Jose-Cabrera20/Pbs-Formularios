@@ -228,6 +228,11 @@ document.addEventListener("DOMContentLoaded", function () {
     // Cantidad máxima total (viene de config/app.php)
     const cantidadMaxima = Number(adjuntos.dataset.maximo) || 5;
 
+    // Peso máximo de todo el envío (post_max_size de PHP; 0 = sin límite).
+    // Si se supera, PHP descarta también el texto, así que se avisa antes.
+    const totalMaximo = Number(adjuntos.dataset.maximoTotal) || Infinity;
+    const reservaTexto = 100 * 1024;
+
     const adjuntosGuardados = document.getElementById(
         "adjuntosGuardados"
     );
@@ -312,6 +317,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 errores.push(
                     `${archivo.name}: máximo ${cantidadMaxima} archivos.`
+                );
+
+                continue;
+
+            }
+
+            const pesoTotal = archivosSeleccionados.reduce(
+                function (suma, existente) {
+                    return suma + existente.size;
+                },
+                archivo.size
+            );
+
+            if (pesoTotal + reservaTexto > totalMaximo) {
+
+                errores.push(
+                    `${archivo.name}: los archivos juntos superan el máximo de ${Math.floor(totalMaximo / 1024 / 1024)} MB por envío.`
                 );
 
                 continue;

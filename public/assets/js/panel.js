@@ -93,3 +93,87 @@ document.addEventListener("DOMContentLoaded", () => {
 
     actualizarObligatorio();
 });
+
+
+/* ========================================
+   USUARIOS
+   Usuario sugerido, contraseña temporal, copiar datos y confirmaciones.
+======================================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    // Confirmación antes de generar otra contraseña o desactivar una cuenta
+    document.querySelectorAll("form[data-confirmar]").forEach((formulario) => {
+        formulario.addEventListener("submit", (evento) => {
+            if (!confirm(formulario.dataset.confirmar)) {
+                evento.preventDefault();
+            }
+        });
+    });
+
+    if (document.getElementById("formUsuario")) {
+
+        const nombre = document.getElementById("nombre");
+        const usuario = document.getElementById("usuario");
+
+        // "María López Díaz" → "maria.lopez"
+        const sugerir = (texto) => texto
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase().trim().split(/\s+/).slice(0, 2).join(".")
+            .replace(/[^a-z0-9._-]/g, "");
+
+        nombre.addEventListener("input", () => {
+            if (usuario.dataset.propio === undefined) {
+                usuario.value = sugerir(nombre.value);
+            }
+        });
+
+        // Si lo escriben a mano (o ya venía escrito), no se vuelve a sugerir
+        if (usuario.value !== "") {
+            usuario.dataset.propio = "";
+        }
+
+        usuario.addEventListener("input", () => {
+            usuario.dataset.propio = "";
+        });
+
+        const contrasena = document.getElementById("contrasena");
+        const otras = JSON.parse(contrasena.dataset.otras);
+        let indice = 0;
+
+        document.getElementById("otraContrasena").addEventListener("click", () => {
+            indice = (indice + 1) % otras.length;
+            contrasena.value = otras[indice];
+        });
+    }
+
+    const copiar = document.getElementById("copiarAcceso");
+
+    if (copiar) {
+
+        copiar.addEventListener("click", async () => {
+
+            const texto = [...document.querySelectorAll("#datosAcceso > div")]
+                .map((fila) => fila.querySelector("dt").textContent + ": " + fila.querySelector("dd").textContent)
+                .join("\n");
+
+            let copiado = true;
+
+            try {
+                await navigator.clipboard.writeText(texto);
+            } catch {
+                // Sin HTTPS el navegador no da acceso al portapapeles: método antiguo
+                const area = document.createElement("textarea");
+                area.value = texto;
+                document.body.append(area);
+                area.select();
+                copiado = document.execCommand("copy");
+                area.remove();
+            }
+
+            copiar.querySelector("span").textContent = copiado
+                ? "Datos copiados"
+                : "No se pudo copiar: selecciónalos a mano";
+        });
+    }
+});

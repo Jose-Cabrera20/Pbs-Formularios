@@ -28,6 +28,7 @@ if ($config['modo_desarrollo']) {
 
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
+ini_set('session.gc_maxlifetime', (string) ($config['horas_temporales'] * 3600)); // PHP usa 24 min: poco para escribir una denuncia
 
 // El panel de administración (public/admin.php) usa su propia sesión,
 // separada de la del formulario público

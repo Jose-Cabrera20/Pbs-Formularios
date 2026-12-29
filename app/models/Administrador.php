@@ -25,14 +25,12 @@ final class Administrador
     }
 
     /**
-     * Datos para iniciar sesión. "bloqueado" es 1 mientras dure el bloqueo
-     * por intentos fallidos.
+     * Datos para iniciar sesión.
      */
     public function buscarPorUsuario(string $usuario): ?array
     {
         $consulta = $this->pdo->prepare(
-            'SELECT id, usuario, nombre, contrasena, activo, intentos_fallidos,
-                    (bloqueado_hasta IS NOT NULL AND bloqueado_hasta > NOW()) AS bloqueado
+            'SELECT id, usuario, nombre, contrasena, rol, debe_cambiar, activo
                FROM administradores
               WHERE usuario = ?'
         );
@@ -43,46 +41,55 @@ final class Administrador
     }
 
     /**
-     * Comprueba que la cuenta de una sesión abierta sigue existiendo y activa.
+     * Datos actuales de una cuenta.
      */
-    public function estaActivo(int $id): bool
+    public function buscar(int $id): ?array
     {
-        $consulta = $this->pdo->prepare('SELECT activo FROM administradores WHERE id = ?');
+        $consulta = $this->pdo->prepare(
+            'SELECT id, usuario, nombre, contrasena, rol, debe_cambiar, activo, ultimo_acceso
+               FROM administradores
+              WHERE id = ?'
+        );
+
         $consulta->execute([$id]);
 
-        return (int) $consulta->fetchColumn() === 1;
+        return $consulta->fetch() ?: null;
     }
 
+    /**
+     * Crea la primera cuenta del panel, que es la superadmin.
+     * Las demás se crean desde "Usuarios" (GestionUsuarios).
+     */
     public function crear(string $usuario, string $nombre, string $contrasena): int
     {
         $this->pdo->prepare(
-            'INSERT INTO administradores (usuario, nombre, contrasena) VALUES (?, ?, ?)'
+            "INSERT INTO administradores (usuario, nombre, contrasena, rol) VALUES (?, ?, ?, 'superadmin')"
         )->execute([$usuario, $nombre, password_hash($contrasena, PASSWORD_DEFAULT)]);
 
         return (int) $this->pdo->lastInsertId();
     }
 
     /**
-     * Suma un intento fallido. Al llegar al máximo, bloquea la cuenta
-     * unos minutos y reinicia el contador.
+     * Suma un intento de acceso. Al llegar al máximo, bloquea la cuenta
+     * unos minutos y reinicia el contador; un acceso correcto lo limpia
+     * todo (registrarAcceso). Lo suma la propia base en una sola consulta,
+     * para que los intentos simultáneos no se pisen.
+     *
+     * @return bool false si la cuenta está bloqueada
      */
-    public function registrarFallo(int $id, int $intentosActuales, int $maximo, int $minutosBloqueo): void
+    public function registrarIntento(int $id, int $maximo, int $minutosBloqueo): bool
     {
-        $intentos = $intentosActuales + 1;
+        // El orden importa: bloqueado_hasta usa el contador antes de que cambie
+        $consulta = $this->pdo->prepare(
+            'UPDATE administradores
+                SET bloqueado_hasta   = IF(intentos_fallidos + 1 >= ?, NOW() + INTERVAL ? MINUTE, NULL),
+                    intentos_fallidos = IF(intentos_fallidos + 1 >= ?, 0, intentos_fallidos + 1)
+              WHERE id = ? AND (bloqueado_hasta IS NULL OR bloqueado_hasta <= NOW())'
+        );
 
-        if ($intentos >= $maximo) {
-            $this->pdo->prepare(
-                'UPDATE administradores
-                    SET intentos_fallidos = 0,
-                        bloqueado_hasta = NOW() + INTERVAL ? MINUTE
-                  WHERE id = ?'
-            )->execute([$minutosBloqueo, $id]);
+        $consulta->execute([$maximo, $minutosBloqueo, $maximo, $id]);
 
-            return;
-        }
-
-        $this->pdo->prepare('UPDATE administradores SET intentos_fallidos = ? WHERE id = ?')
-            ->execute([$intentos, $id]);
+        return $consulta->rowCount() === 1;
     }
 
     /**

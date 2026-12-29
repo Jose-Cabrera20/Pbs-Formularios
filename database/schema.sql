@@ -224,6 +224,11 @@ INNER JOIN (
 -- nunca en texto plano. El primer administrador se crea desde
 -- el propio panel: solo si no existe ninguno y solo desde la
 -- computadora donde corre el servidor.
+--
+-- rol          : superadmin (todo y crea usuarios), admin (todo menos
+--                crear usuarios) o lectura (solo consulta).
+-- debe_cambiar : 1 mientras use una contraseña temporal.
+-- Si la tabla ya existía sin estas columnas, importar actualizar_roles.sql.
 -- --------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS administradores (
@@ -231,6 +236,8 @@ CREATE TABLE IF NOT EXISTS administradores (
     usuario            VARCHAR(50)  NOT NULL,
     nombre             VARCHAR(100) NOT NULL,
     contrasena         VARCHAR(255) NOT NULL,
+    rol                ENUM('superadmin', 'admin', 'lectura') NOT NULL DEFAULT 'lectura',
+    debe_cambiar       TINYINT(1)   NOT NULL DEFAULT 0,
     activo             TINYINT(1)   NOT NULL DEFAULT 1,
     intentos_fallidos  TINYINT UNSIGNED NOT NULL DEFAULT 0,
     bloqueado_hasta    DATETIME     NULL,
@@ -270,6 +277,36 @@ CREATE TABLE IF NOT EXISTS historial_estados (
 
     CONSTRAINT fk_historial_administrador
         FOREIGN KEY (administrador_id) REFERENCES administradores (id)
+        ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- --------------------------------------------------------
+-- HISTORIAL DE USUARIOS
+-- Cada cambio en las cuentas del panel: a quién, qué, quién lo hizo y
+-- cuándo. Los nombres se guardan también como texto, para que siga
+-- siendo legible aunque una cuenta se borre después.
+-- --------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS historial_usuarios (
+    id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    cuenta_id       SMALLINT UNSIGNED NULL,
+    cuenta_usuario  VARCHAR(50)  NOT NULL,
+    detalle         VARCHAR(300) NOT NULL,
+    autor_id        SMALLINT UNSIGNED NULL,
+    autor_nombre    VARCHAR(100) NOT NULL,
+    creado_en       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (id),
+    KEY idx_historial_usuarios_cuenta (cuenta_id, creado_en),
+    KEY idx_historial_usuarios_autor (autor_id),
+
+    CONSTRAINT fk_historial_usuarios_cuenta
+        FOREIGN KEY (cuenta_id) REFERENCES administradores (id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+
+    CONSTRAINT fk_historial_usuarios_autor
+        FOREIGN KEY (autor_id) REFERENCES administradores (id)
         ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

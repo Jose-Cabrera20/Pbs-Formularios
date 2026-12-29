@@ -4,8 +4,9 @@
  * ========================================
  * CONTROLADOR DEL PANEL DE ADMINISTRACIÓN
  * ========================================
- * Inicio de sesión, listado, detalle, cambio de estado y descarga de evidencias.
- * Todas las pantallas, salvo "entrar" y "configurar", exigen sesión.
+ * Inicio de sesión, listado, detalle, cambio de estado, descarga de evidencias
+ * y usuarios. Todas las pantallas, salvo "entrar" y "configurar", exigen sesión;
+ * cada una indica qué roles pueden usarla (exigirSesion).
  */
 
 declare(strict_types=1);
@@ -24,6 +25,7 @@ final class AdminController
     private ?Administrador $administradores = null;
     private ?ConsultaDenuncias $consulta = null;
     private ?GestionDenuncias $gestion = null;
+    private ?GestionUsuarios $usuarios = null;
 
     public function __construct(private array $config)
     {
@@ -41,7 +43,17 @@ final class AdminController
         }
 
         if (!$this->administradores()->hayAdministradores()) {
-            $this->ir('configurar');
+
+            if ($this->esLocal()) {
+                $this->ir('configurar');
+            }
+
+            $this->mostrar('error', [
+                'titulo'  => 'Falta crear el administrador',
+                'mensaje' => 'Todavía no hay administrador. Créalo desde la computadora donde está instalado el sistema.',
+            ]);
+
+            return;
         }
 
         $this->mostrar('login', [
@@ -65,28 +77,18 @@ final class AdminController
         $panel = $this->config['panel'];
         $fila  = $usuario !== '' ? $this->administradores()->buscarPorUsuario($usuario) : null;
 
-        if ($fila && (int) $fila['bloqueado'] === 1) {
-            flash_guardar('error', 'Demasiados intentos fallidos. Espera ' . $panel['minutos_bloqueo'] . ' minutos e inténtalo de nuevo.');
-            flash_guardar('usuario', $usuario);
-            $this->ir('entrar');
-        }
+        // El intento se cuenta antes de comprobar la contraseña: así varios
+        // intentos simultáneos tampoco pueden pasar del máximo
+        $permitido = $fila && $this->administradores()->registrarIntento((int) $fila['id'], $panel['intentos_maximos'], $panel['minutos_bloqueo']);
 
         $correcta = password_verify($contrasena, $fila['contrasena'] ?? self::HASH_RELLENO);
 
-        if (!$fila || !$correcta || (int) $fila['activo'] !== 1) {
-
-            if ($fila) {
-                $this->administradores()->registrarFallo(
-                    (int) $fila['id'],
-                    (int) $fila['intentos_fallidos'],
-                    $panel['intentos_maximos'],
-                    $panel['minutos_bloqueo']
-                );
-            }
+        if (!$permitido || !$correcta || (int) $fila['activo'] !== 1) {
 
             sleep(1); // Frena los intentos automáticos
 
-            flash_guardar('error', 'Usuario o contraseña incorrectos.');
+            // Mismo mensaje en todos los casos: no revela qué usuarios existen
+            flash_guardar('error', "Usuario o contraseña incorrectos. Tras {$panel['intentos_maximos']} intentos fallidos, la cuenta se bloquea {$panel['minutos_bloqueo']} minutos.");
             flash_guardar('usuario', $usuario);
             $this->ir('entrar');
         }
@@ -97,12 +99,8 @@ final class AdminController
         session_regenerate_id(true);
         unset($_SESSION['csrf_token']);
 
-        $_SESSION['panel'] = [
-            'id'               => (int) $fila['id'],
-            'usuario'          => $fila['usuario'],
-            'nombre'           => $fila['nombre'],
-            'ultima_actividad' => time(),
-        ];
+        // Se relee: registrarAcceso puede haber actualizado la contraseña cifrada
+        $this->guardarSesion($this->administradores()->buscar((int) $fila['id']));
 
         $this->ir('listado');
     }
@@ -154,25 +152,8 @@ final class AdminController
 
         $contrasena   = (string) ($_POST['contrasena'] ?? '');
         $confirmacion = (string) ($_POST['confirmacion'] ?? '');
-        $minimo       = $this->config['panel']['contrasena_minima'];
 
-        $errores = [];
-
-        if (!preg_match('/^[A-Za-z0-9._-]{3,50}$/', $datos['usuario'])) {
-            $errores['usuario'] = 'Usa entre 3 y 50 letras, números, puntos, guiones o guiones bajos, sin espacios.';
-        }
-
-        if (mb_strlen($datos['nombre']) < 2 || mb_strlen($datos['nombre']) > 100) {
-            $errores['nombre'] = 'Escribe tu nombre (entre 2 y 100 caracteres).';
-        }
-
-        if (mb_strlen($contrasena) < $minimo) {
-            $errores['contrasena'] = "La contraseña debe tener al menos {$minimo} caracteres.";
-        } elseif (strlen($contrasena) > 72) {
-            $errores['contrasena'] = 'La contraseña no puede tener más de 72 caracteres.';
-        } elseif ($contrasena !== $confirmacion) {
-            $errores['confirmacion'] = 'Las contraseñas no coinciden.';
-        }
+        $errores = $this->erroresCuenta($datos) + $this->erroresContrasena($contrasena, $confirmacion);
 
         if ($errores) {
             flash_guardar('errores', $errores);
@@ -196,7 +177,7 @@ final class AdminController
         $usuario = $this->exigirSesion();
 
         $filtros = $this->filtros();
-        $pagina  = max(1, (int) ($_GET['pagina'] ?? 1));
+        $pagina  = min(1000000, max(1, (int) ($_GET['pagina'] ?? 1))); // Con tope: un número enorme rompe la consulta
         $porPagina = $this->config['panel']['por_pagina'];
 
         $resultado = $this->consulta()->listar($filtros, $pagina, $porPagina);
@@ -247,6 +228,7 @@ final class AdminController
             'modos'       => ConsultaDenuncias::MODOS,
             'visibles'    => self::VISIBLES,
             'volver'      => $this->urlVolver(),
+            'puedeGestionar' => $usuario['rol'] !== 'lectura',
             'urlEstado'   => $this->urlDenuncia('estado', $id),
             'largoComentario' => GestionDenuncias::LARGO_COMENTARIO,
 
@@ -270,7 +252,7 @@ final class AdminController
      */
     public function cambiarEstado(): void
     {
-        $usuario = $this->exigirSesion();
+        $usuario = $this->exigirSesion('superadmin', 'admin');
 
         $id     = (int) ($_GET['id'] ?? 0);
         $volver = $this->urlDenuncia('ver', $id);
@@ -379,6 +361,290 @@ final class AdminController
 
 
     // ========================================
+    // USUARIOS (SOLO SUPERADMIN)
+    // ========================================
+
+    public function usuarios(): void
+    {
+        $usuario = $this->exigirSesion('superadmin');
+
+        $this->mostrar('usuarios', [
+            'titulo'  => 'Usuarios',
+            'seccion' => 'usuarios',
+            'usuario' => $usuario,
+            'cuentas' => $this->gestionUsuarios()->listar(),
+            'roles'   => GestionUsuarios::ROLES,
+        ]);
+    }
+
+    public function usuarioNuevo(): void
+    {
+        $usuario = $this->exigirSesion('superadmin');
+
+        $datos = flash_obtener('datos', []) + ['usuario' => '', 'nombre' => '', 'rol' => ''];
+
+        // La primera se propone; "Generar otra" va mostrando las demás
+        $temporales = [];
+
+        while (count($temporales) < 20) {
+            $temporales[] = GestionUsuarios::contrasenaTemporal();
+        }
+
+        $this->mostrar('usuario_nuevo', [
+            'titulo'     => 'Nuevo usuario',
+            'seccion'    => 'usuarios',
+            'usuario'    => $usuario,
+            'datos'      => $datos,
+            'errores'    => flash_obtener('errores', []),
+            'temporales' => $temporales,
+        ]);
+    }
+
+    public function usuarioNuevoPost(): void
+    {
+        $autor = $this->exigirSesion('superadmin');
+
+        $datos = [
+            'usuario' => trim($this->post('usuario')),
+            'nombre'  => trim($this->post('nombre')),
+            'rol'     => $this->post('rol'),
+        ];
+
+        $temporal = $this->post('contrasena');
+
+        if (!csrf_valido()) {
+            $errores = ['general' => 'La sesión expiró. Vuelve a intentarlo.'];
+        } else {
+            $errores = $this->erroresCuenta($datos) + $this->erroresContrasena($temporal, $temporal);
+
+            if (!isset($errores['usuario']) && $this->administradores()->buscarPorUsuario($datos['usuario'])) {
+                $errores['usuario'] = 'Ese usuario ya existe. Escribe otro.';
+            }
+
+            if (!in_array($datos['rol'], GestionUsuarios::ASIGNABLES, true)) {
+                $errores['rol'] = 'Elige qué podrá hacer esta persona.';
+            }
+        }
+
+        if ($errores) {
+            flash_guardar('errores', $errores);
+            flash_guardar('datos', $datos);
+            $this->ir('usuario_nuevo');
+        }
+
+        $this->gestionUsuarios()->crear($datos['usuario'], $datos['nombre'], $datos['rol'], $temporal, $autor);
+
+        $this->mostrarAcceso($datos, $temporal, true);
+    }
+
+    /**
+     * Datos de acceso para entregar a la persona. Se muestran una sola vez.
+     */
+    public function usuarioAcceso(): void
+    {
+        $usuario = $this->exigirSesion('superadmin');
+        $acceso  = flash_obtener('acceso');
+
+        if (!$acceso) {
+            $this->ir('usuarios');
+        }
+
+        $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+
+        $this->mostrar('usuario_acceso', [
+            'titulo'  => 'Datos de acceso',
+            'seccion' => 'usuarios',
+            'usuario' => $usuario,
+            'acceso'  => $acceso,
+            'rol'     => GestionUsuarios::ROLES[$acceso['rol']],
+            'pagina'  => ($https ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] . $_SERVER['SCRIPT_NAME'],
+        ]);
+    }
+
+    public function usuario(): void
+    {
+        $usuario = $this->exigirSesion('superadmin');
+        $cuenta  = $this->cuentaEditable($usuario);
+
+        $this->mostrar('usuario', [
+            'titulo'    => $cuenta['nombre'],
+            'seccion'   => 'usuarios',
+            'usuario'   => $usuario,
+            'cuenta'    => $cuenta,
+            // Con el id en la clave, un error de otro formulario no llega a esta cuenta
+            'datos'     => flash_obtener('datos_' . $cuenta['id'], []) + $cuenta,
+            'errores'   => flash_obtener('errores_' . $cuenta['id'], []),
+            'aviso'     => flash_obtener('aviso'),
+            'historial' => $this->gestionUsuarios()->historial((int) $cuenta['id']),
+        ]);
+    }
+
+    public function usuarioPost(): void
+    {
+        $autor  = $this->exigirSesion('superadmin');
+        $cuenta = $this->cuentaEditable($autor);
+        $this->exigirCsrfCuenta($cuenta);
+
+        $datos = ['nombre' => trim($this->post('nombre')), 'rol' => $this->post('rol')];
+
+        $errores = array_intersect_key($this->erroresCuenta($datos + $cuenta), ['nombre' => 1]);
+
+        if (!in_array($datos['rol'], GestionUsuarios::ASIGNABLES, true)) {
+            $errores['rol'] = 'Elige un rol.';
+            unset($datos['rol']);
+        }
+
+        if ($errores) {
+            flash_guardar('errores_' . $cuenta['id'], $errores);
+            flash_guardar('datos_' . $cuenta['id'], $datos);
+        } else {
+            $cambio = $this->gestionUsuarios()->editar($cuenta, $datos['nombre'], $datos['rol'], $autor);
+            flash_guardar('aviso', $cambio ? 'Cambios guardados.' : 'No había nada que cambiar.');
+        }
+
+        $this->irUrl($this->urlCuenta($cuenta));
+    }
+
+    /**
+     * Genera otra contraseña temporal; la anterior y las sesiones abiertas
+     * de esa persona dejan de funcionar.
+     */
+    public function usuarioTemporal(): void
+    {
+        $autor  = $this->exigirSesion('superadmin');
+        $cuenta = $this->cuentaEditable($autor);
+        $this->exigirCsrfCuenta($cuenta);
+
+        $temporal = GestionUsuarios::contrasenaTemporal();
+
+        $this->gestionUsuarios()->cambiarContrasena($cuenta, $temporal, true, $autor);
+
+        $this->mostrarAcceso($cuenta, $temporal, false);
+    }
+
+    public function usuarioActivo(): void
+    {
+        $autor  = $this->exigirSesion('superadmin');
+        $cuenta = $this->cuentaEditable($autor);
+        $this->exigirCsrfCuenta($cuenta);
+
+        // El formulario dice a qué estado pasar: enviarlo dos veces no lo invierte
+        $activo = $this->post('activo') === '1';
+
+        if ($activo !== ((int) $cuenta['activo'] === 1)) {
+            $this->gestionUsuarios()->activar($cuenta, $activo, $autor);
+        }
+
+        flash_guardar('aviso', $activo ? 'Cuenta activada.' : 'Cuenta desactivada: ya no puede entrar.');
+        $this->irUrl($this->urlCuenta($cuenta));
+    }
+
+    /**
+     * Cuenta de la dirección (?id=N). Las superadmin no se editan desde aquí,
+     * para que nadie se quite a sí mismo el acceso.
+     */
+    private function cuentaEditable(array $usuario): array
+    {
+        $cuenta = $this->administradores()->buscar((int) ($_GET['id'] ?? 0));
+
+        if (!$cuenta || $cuenta['rol'] === 'superadmin') {
+            $this->noEncontrado($usuario, 'Ese usuario no existe o no se puede editar.');
+        }
+
+        return $cuenta;
+    }
+
+    private function exigirCsrfCuenta(array $cuenta): void
+    {
+        if (!csrf_valido()) {
+            flash_guardar('errores_' . $cuenta['id'], ['general' => 'La sesión expiró. Vuelve a intentarlo.']);
+            $this->irUrl($this->urlCuenta($cuenta));
+        }
+    }
+
+    private function urlCuenta(array $cuenta): string
+    {
+        return 'admin.php?accion=usuario&id=' . (int) $cuenta['id'];
+    }
+
+    private function mostrarAcceso(array $cuenta, string $temporal, bool $nueva): never
+    {
+        flash_guardar('acceso', [
+            'nombre'     => $cuenta['nombre'],
+            'usuario'    => $cuenta['usuario'],
+            'rol'        => $cuenta['rol'],
+            'contrasena' => $temporal,
+            'nueva'      => $nueva,
+        ]);
+
+        $this->ir('usuario_acceso');
+    }
+
+
+    // ========================================
+    // CONTRASEÑA PROPIA
+    // ========================================
+
+    /**
+     * Cualquier persona puede cambiar su contraseña. Con una temporal es
+     * obligatorio: exigirSesion() trae aquí hasta que la cambie.
+     */
+    public function contrasena(): void
+    {
+        $usuario = $this->usuarioActual() ?? $this->ir('entrar');
+
+        $this->mostrar('contrasena', [
+            'titulo'      => 'Cambiar contraseña',
+            'usuario'     => $usuario,
+            'obligatorio' => $usuario['debe_cambiar'],
+            'minimo'      => $this->config['panel']['contrasena_minima'],
+            'errores'     => flash_obtener('errores', []),
+            'aviso'       => flash_obtener('aviso'),
+        ]);
+    }
+
+    public function contrasenaPost(): void
+    {
+        $usuario = $this->usuarioActual() ?? $this->ir('entrar');
+        $cuenta  = $this->administradores()->buscar($usuario['id']);
+
+        $nueva = $this->post('contrasena');
+
+        if (!csrf_valido()) {
+            $errores = ['general' => 'La sesión expiró. Vuelve a intentarlo.'];
+        } else {
+            $errores = $this->erroresContrasena($nueva, $this->post('confirmacion'));
+
+            // Con la temporal no se pide: la acaba de escribir para entrar
+            if (!$usuario['debe_cambiar'] && !password_verify($this->post('actual'), $cuenta['contrasena'])) {
+                sleep(1);
+                $errores['actual'] = 'La contraseña actual no es correcta.';
+            } elseif (!$errores && password_verify($nueva, $cuenta['contrasena'])) {
+                $errores['contrasena'] = 'Escribe una contraseña distinta a la que ya tenías.';
+            }
+        }
+
+        if ($errores) {
+            flash_guardar('errores', $errores);
+            $this->ir('contrasena');
+        }
+
+        $this->gestionUsuarios()->cambiarContrasena($cuenta, $nueva, false, $usuario);
+
+        // Las demás sesiones de esta cuenta se cierran; esta continúa
+        session_regenerate_id(true);
+        $this->guardarSesion($this->administradores()->buscar($usuario['id']));
+
+        if ($usuario['debe_cambiar']) {
+            $this->ir('listado');
+        }
+
+        flash_guardar('aviso', 'Contraseña cambiada.');
+        $this->ir('contrasena');
+    }
+
+
+    // ========================================
     // ERRORES
     // ========================================
 
@@ -412,8 +678,9 @@ final class AdminController
     // ========================================
 
     /**
-     * Datos del administrador con sesión abierta, o null. Cierra la sesión
-     * si pasó el tiempo de inactividad o si la cuenta fue desactivada.
+     * Datos de la persona con sesión abierta, o null. La cuenta se relee en
+     * cada petición: un cambio de rol se aplica al instante, y la sesión se
+     * cierra por inactividad, si desactivan la cuenta o si cambia su contraseña.
      */
     private function usuarioActual(): ?array
     {
@@ -431,19 +698,62 @@ final class AdminController
             return null;
         }
 
-        if (!$this->administradores()->estaActivo((int) $sesion['id'])) {
+        $cuenta = $this->administradores()->buscar((int) $sesion['id']);
+
+        if (!$cuenta || (int) $cuenta['activo'] !== 1 || !hash_equals($this->sello($cuenta), $sesion['sello'] ?? '')) {
             $this->cerrarSesion();
             return null;
         }
 
-        $_SESSION['panel']['ultima_actividad'] = time();
-
-        return $_SESSION['panel'];
+        return $this->guardarSesion($cuenta);
     }
 
-    private function exigirSesion(): array
+    private function guardarSesion(array $cuenta): array
     {
-        return $this->usuarioActual() ?? $this->ir('entrar');
+        return $_SESSION['panel'] = [
+            'id'               => (int) $cuenta['id'],
+            'usuario'          => $cuenta['usuario'],
+            'nombre'           => $cuenta['nombre'],
+            'rol'              => $cuenta['rol'],
+            'debe_cambiar'     => (int) $cuenta['debe_cambiar'] === 1,
+            'sello'            => $this->sello($cuenta),
+            'ultima_actividad' => time(),
+        ];
+    }
+
+    /**
+     * Huella de la contraseña cifrada: si cambia, las sesiones viejas no valen.
+     */
+    private function sello(array $cuenta): string
+    {
+        return hash('sha256', $cuenta['contrasena']);
+    }
+
+    /**
+     * Exige sesión y, si se indican, uno de esos roles.
+     */
+    private function exigirSesion(string ...$roles): array
+    {
+        $usuario = $this->usuarioActual() ?? $this->ir('entrar');
+
+        if ($usuario['debe_cambiar']) {
+            $this->ir('contrasena');
+        }
+
+        if ($roles && !in_array($usuario['rol'], $roles, true)) {
+            http_response_code(403);
+
+            $this->mostrar('error', [
+                'titulo'  => 'Sin permiso',
+                'usuario' => $usuario,
+                'mensaje' => 'Tu usuario no tiene permiso para hacer esto.',
+                'detalle' => null,
+            ]);
+
+            exit;
+        }
+
+        return $usuario;
     }
 
     private function cerrarSesion(): void
@@ -454,17 +764,58 @@ final class AdminController
 
     private function exigirConfiguracionPermitida(): void
     {
-        $local = in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
-
-        if (!$local || $this->administradores()->hayAdministradores()) {
+        if (!$this->esLocal() || $this->administradores()->hayAdministradores()) {
             $this->ir('entrar');
         }
+    }
+
+    private function esLocal(): bool
+    {
+        return in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
     }
 
 
     // ========================================
     // APOYO
     // ========================================
+
+    private function post(string $clave): string
+    {
+        return is_string($_POST[$clave] ?? null) ? $_POST[$clave] : '';
+    }
+
+    /**
+     * @param array $datos ['usuario' => string, 'nombre' => string]
+     */
+    private function erroresCuenta(array $datos): array
+    {
+        $errores = [];
+
+        if (!preg_match('/^[A-Za-z0-9._-]{3,50}$/', $datos['usuario'])) {
+            $errores['usuario'] = 'Usa entre 3 y 50 letras, números, puntos, guiones o guiones bajos, sin espacios.';
+        }
+
+        if (mb_strlen($datos['nombre']) < 2 || mb_strlen($datos['nombre']) > 100) {
+            $errores['nombre'] = 'Escribe el nombre (entre 2 y 100 caracteres).';
+        }
+
+        return $errores;
+    }
+
+    private function erroresContrasena(string $contrasena, string $confirmacion): array
+    {
+        $minimo = $this->config['panel']['contrasena_minima'];
+
+        if (mb_strlen($contrasena) < $minimo) {
+            return ['contrasena' => "La contraseña debe tener al menos {$minimo} caracteres."];
+        }
+
+        if (strlen($contrasena) > 72) {
+            return ['contrasena' => 'La contraseña no puede tener más de 72 caracteres.'];
+        }
+
+        return $contrasena !== $confirmacion ? ['confirmacion' => 'Las contraseñas no coinciden.'] : [];
+    }
 
     /**
      * Filtros del listado; los valores que no existen se ignoran.
@@ -558,6 +909,11 @@ final class AdminController
     private function consulta(): ConsultaDenuncias
     {
         return $this->consulta ??= new ConsultaDenuncias(Database::conexion());
+    }
+
+    private function gestionUsuarios(): GestionUsuarios
+    {
+        return $this->usuarios ??= new GestionUsuarios(Database::conexion());
     }
 
     private function gestion(): GestionDenuncias

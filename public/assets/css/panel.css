@@ -40,10 +40,6 @@
     color: #5F6B7A;
 }
 
-.panel-user {
-    cursor: default;
-}
-
 .pbs-header button.nav-link {
     background: none;
     border: 0;
@@ -302,6 +298,11 @@
 
 .table-card {
     overflow: hidden;
+}
+
+/* Contiene los textos ocultos de la tabla: sin esto ensanchan la página en celular */
+.table-card .table-responsive {
+    position: relative;
 }
 
 .table-caption {
@@ -713,6 +714,241 @@
     background-color: var(--pbs-background);
     border-radius: 8px;
     overflow-wrap: anywhere;
+}
+
+
+/* ========================================
+   USUARIOS Y ROLES
+======================================== */
+
+.pbs-header .nav-link.active {
+    color: var(--pbs-white);
+    background-color: rgba(0, 0, 0, 0.18);
+}
+
+.panel-estrecho {
+    max-width: 824px;
+}
+
+.panel-medio {
+    max-width: 1144px;
+}
+
+.rol-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.rol-info:hover {
+    border-color: var(--pbs-border);
+}
+
+.badge-rol {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rol-superadmin {
+    background-color: var(--pbs-primary);
+    color: var(--pbs-white);
+}
+
+.rol-admin {
+    background-color: #E3F2FD;
+    color: #0B5C8A;
+}
+
+.rol-lectura {
+    background-color: #EAEDF0;
+    color: #47505B;
+}
+
+.stat-icon[class*="rol-"] .lucide {
+    color: currentColor;
+}
+
+.cuenta-inactiva {
+    color: #9A3412;
+    font-weight: 600;
+}
+
+.pasos {
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    padding: 26px 28px;
+}
+
+.pasos .detail-title {
+    margin-bottom: 14px;
+}
+
+.pasos legend.detail-title {
+    margin-bottom: -2px;
+}
+
+.temporal .lucide {
+    width: 17px;
+    height: 17px;
+}
+
+.pasos-acciones {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 22px;
+    border-top: 1px solid #E6EEF2;
+}
+
+.pasos-acciones .btn-outline-pbs,
+.temporal .btn-outline-pbs {
+    padding: 9px 20px;
+}
+
+.rol-opcion {
+    display: block;
+    height: 100%;
+    padding: 16px;
+    border: 2px solid var(--pbs-border);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.rol-opcion:hover {
+    border-color: var(--pbs-primary);
+}
+
+.rol-opcion:has(input:checked) {
+    border-color: var(--pbs-primary);
+    background-color: var(--pbs-light);
+}
+
+.rol-opcion:has(input:focus-visible) {
+    outline: 3px solid var(--pbs-primary);
+    outline-offset: 2px;
+}
+
+.rol-opcion-titulo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.rol-opcion .form-check-input {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border-color: #8A96A3;
+}
+
+.rol-opcion .form-check-input:checked {
+    background-color: var(--pbs-primary);
+    border-color: var(--pbs-primary);
+}
+
+.rol-permiso {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    font-size: 13.5px;
+}
+
+.rol-permiso .lucide {
+    flex-shrink: 0;
+    width: 17px;
+    height: 17px;
+}
+
+.rol-permiso.no,
+.rol-permiso.no .lucide {
+    color: #5F6B7A;
+}
+
+.temporal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.temporal .form-control {
+    flex: 1 1 220px;
+    width: auto;
+    background-color: var(--pbs-light);
+}
+
+.clave-temporal {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 17px;
+}
+
+.acceso-card {
+    max-width: 540px;
+}
+
+.acceso-datos {
+    margin: 0 0 16px;
+    padding: 4px 20px;
+    background-color: var(--pbs-light);
+    border-radius: 10px;
+}
+
+.acceso-datos div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 16px;
+    padding: 13px 0;
+}
+
+.acceso-datos div + div {
+    border-top: 1px solid var(--pbs-border);
+}
+
+.acceso-datos dt {
+    font-weight: 400;
+    color: #4A5663;
+}
+
+.acceso-datos dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.acceso-enlaces {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 28px;
+}
+
+.acceso-enlaces a {
+    padding: 6px 0;
+    color: var(--pbs-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.acceso-enlaces a:hover {
+    text-decoration: underline;
+}
+
+.btn-desactivar {
+    border-radius: 8px;
+    font-weight: 600;
 }
 
 

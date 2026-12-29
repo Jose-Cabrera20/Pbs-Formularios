@@ -60,8 +60,8 @@ return [
         'evidencias' => __DIR__ . '/../storage/evidencias',
     ],
 
-    // Horas que se conservan las evidencias temporales sin enviar
-    'horas_temporales' => 3,
+    // Horas que se conservan una denuncia sin enviar y sus evidencias temporales
+    'horas_temporales' => 1,
 
     // Límites de los campos de texto
     'limites' => [

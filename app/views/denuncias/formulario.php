@@ -324,7 +324,8 @@ $tiposPorCategoria = array_map(fn($categoria) => $categoria['tipos'], $catalogo)
 
                         <input type="file" class="visually-hidden" id="adjuntos" name="adjuntos[]"
                             accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple
-                            data-maximo="<?= (int) $maxArchivos ?>">
+                            data-maximo="<?= (int) $maxArchivos ?>"
+                            data-maximo-total="<?= ini_parse_quantity((string) ini_get('post_max_size')) ?>">
 
                         <!-- Archivos ya recibidos por el servidor -->
                         <div id="adjuntosGuardados" class="mt-2">

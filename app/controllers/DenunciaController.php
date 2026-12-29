@@ -60,6 +60,8 @@ class DenunciaController
 
     public function formulario(): void
     {
+        $this->limpiarTemporalesAntiguos();
+
         // Si hubo errores se muestran los datos recién escritos;
         // si viene de "Editar", los datos que ya estaban en revisión.
         $datos = flash_obtener('datos') ?? ($_SESSION['denuncia']['datos'] ?? []);
@@ -91,13 +93,14 @@ class DenunciaController
         }
 
         if (!csrf_valido()) {
+            // Se conserva lo escrito: solo hay que volver a adjuntar los archivos
+            $ignorados = [];
+            flash_guardar('datos', $this->validarCampos($ignorados));
             flash_guardar('errores', [
-                'general' => 'Tu sesión expiró o la solicitud no es válida. Revisa los datos e inténtalo de nuevo.',
+                'general' => 'Tu sesión expiró o la solicitud no es válida. Conservamos lo que escribiste: revisa los datos, vuelve a adjuntar tus archivos e inténtalo de nuevo.',
             ]);
             redirigir('formulario');
         }
-
-        $this->limpiarTemporalesAntiguos();
 
         $errores = [];
 
@@ -129,6 +132,11 @@ class DenunciaController
         $datos = $_SESSION['denuncia']['datos'] ?? null;
 
         if (!$datos) {
+            // La sesión expiró en esta pantalla: que el formulario vacío lo explique
+            if ($aviso = flash_obtener('aviso')) {
+                flash_guardar('errores', ['general' => $aviso]);
+            }
+
             redirigir('formulario');
         }
 
@@ -154,15 +162,17 @@ class DenunciaController
             redirigir('revision');
         }
 
+        // Reintento tras un corte de conexión: la denuncia ya se guardó y falta
+        // mostrar su código (si no hay ninguno pendiente, va al formulario)
         if (empty($_SESSION['denuncia']['datos'])) {
-            redirigir('formulario');
+            redirigir('confirmacion');
         }
 
         $datos    = $_SESSION['denuncia']['datos'];
         $adjuntos = $_SESSION['denuncia']['adjuntos'];
         $origen   = $this->carpetaTemporal();
 
-        // Las evidencias temporales se borran a las 3 horas: si alguna ya
+        // Las evidencias temporales se borran con el tiempo: si alguna ya
         // no está, se quita de la lista y se avisa antes de guardar
         $faltantes = [];
 
@@ -447,7 +457,8 @@ class DenunciaController
         $conservar = is_array($conservar) ? array_filter($conservar, 'is_string') : [];
 
         foreach ($_SESSION['denuncia']['adjuntos'] as $id => $adjunto) {
-            if (!in_array($id, $conservar, true)) {
+            // PHP convierte en número las claves que solo tienen dígitos
+            if (!in_array((string) $id, $conservar, true)) {
                 $this->borrarArchivo($this->carpetaTemporal() . '/' . $adjunto['archivo']);
                 unset($_SESSION['denuncia']['adjuntos'][$id]);
             }
@@ -567,7 +578,13 @@ class DenunciaController
         $nombre = basename(str_replace('\\', '/', $nombre));
         $nombre = preg_replace('/[\x00-\x1F\x7F]/u', '', $nombre) ?? '';
 
-        return mb_substr($nombre !== '' ? $nombre : 'archivo', 0, 150);
+        if (mb_strlen($nombre) > 150) {
+            // Se acorta el nombre, no la extensión
+            $extension = mb_substr(pathinfo($nombre, PATHINFO_EXTENSION), 0, 10);
+            $nombre    = mb_substr($nombre, 0, 149 - mb_strlen($extension)) . '.' . $extension;
+        }
+
+        return $nombre !== '' ? $nombre : 'archivo';
     }
 
     private function carpetaTemporal(bool $crear = false): string

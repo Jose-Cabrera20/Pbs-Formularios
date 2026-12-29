@@ -13,7 +13,16 @@
  *   admin.php?accion=ver&id=N          → detalle de una denuncia
  *   admin.php?accion=estado&id=N (POST)→ cambiar el estado de una denuncia
  *   admin.php?accion=evidencia&id=N    → ver o descargar un adjunto
+ *   admin.php?accion=contrasena        → cambiar la contraseña propia
  *   admin.php?accion=salir     (POST)  → cerrar sesión
+ *
+ * Solo para el superadmin:
+ *   admin.php?accion=usuarios          → cuentas del panel
+ *   admin.php?accion=usuario_nuevo     → crear una cuenta
+ *   admin.php?accion=usuario_acceso    → datos de acceso (se ven una vez)
+ *   admin.php?accion=usuario&id=N      → editar una cuenta
+ *   admin.php?accion=usuario_temporal&id=N (POST) → generar otra contraseña
+ *   admin.php?accion=usuario_activo&id=N   (POST) → activar o desactivar
  *
  * Usa una sesión distinta a la del formulario público.
  */
@@ -27,6 +36,7 @@ require_once __DIR__ . '/../app/bootstrap.php';
 require_once __DIR__ . '/../app/models/Administrador.php';
 require_once __DIR__ . '/../app/models/ConsultaDenuncias.php';
 require_once __DIR__ . '/../app/models/GestionDenuncias.php';
+require_once __DIR__ . '/../app/models/GestionUsuarios.php';
 require_once __DIR__ . '/../app/controllers/AdminController.php';
 
 // El panel no se puede mostrar dentro de otra página ni indexar en buscadores
@@ -61,6 +71,34 @@ try {
 
         case 'evidencia':
             $controlador->evidencia();
+            break;
+
+        case 'contrasena':
+            $esPost ? $controlador->contrasenaPost() : $controlador->contrasena();
+            break;
+
+        case 'usuarios':
+            $controlador->usuarios();
+            break;
+
+        case 'usuario_nuevo':
+            $esPost ? $controlador->usuarioNuevoPost() : $controlador->usuarioNuevo();
+            break;
+
+        case 'usuario_acceso':
+            $controlador->usuarioAcceso();
+            break;
+
+        case 'usuario':
+            $esPost ? $controlador->usuarioPost() : $controlador->usuario();
+            break;
+
+        case 'usuario_temporal':
+            $esPost ? $controlador->usuarioTemporal() : $controlador->usuario();
+            break;
+
+        case 'usuario_activo':
+            $esPost ? $controlador->usuarioActivo() : $controlador->usuario();
             break;
 
         case 'salir':

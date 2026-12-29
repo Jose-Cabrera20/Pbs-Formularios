@@ -2,7 +2,7 @@
 /*
  * Detalle de una denuncia con sus evidencias.
  * Variables: $denuncia, $evidencias, $historial, $estados, $modos, $visibles,
- *            $volver, $urlEstado, $largoComentario,
+ *            $volver, $puedeGestionar, $urlEstado, $largoComentario,
  *            $estadoOk, $estadoError, $estadoElegido, $comentarioPrevio
  */
 
@@ -262,6 +262,7 @@ $iconoEstado = fn(string $estado): string => match ($estado) {
 
             </section>
 
+            <?php if ($puedeGestionar): ?>
             <!-- GESTIÓN: CAMBIO DE ESTADO -->
             <section class="panel-card detail-card">
 
@@ -313,6 +314,7 @@ $iconoEstado = fn(string $estado): string => match ($estado) {
                 </form>
 
             </section>
+            <?php endif; ?>
 
             <!-- DENUNCIANTE -->
             <section class="panel-card detail-card">
@@ -358,6 +360,7 @@ $iconoEstado = fn(string $estado): string => match ($estado) {
 
     </div>
 
+    <?php if ($puedeGestionar): ?>
     <!-- CONFIRMACIÓN DEL CAMBIO DE ESTADO -->
     <div class="modal fade" id="modalEstado" tabindex="-1" aria-labelledby="tituloModalEstado" aria-hidden="true">
 
@@ -388,5 +391,6 @@ $iconoEstado = fn(string $estado): string => match ($estado) {
         </div>
 
     </div>
+    <?php endif; ?>
 
 </main>

@@ -1,7 +1,7 @@
 <?php
 /*
  * Encabezado del panel de administración.
- * Variables: $titulo, $usuario (null si no hay sesión)
+ * Variables: $titulo, $usuario (null si no hay sesión), $seccion (opcional)
  */
 ?>
 <!DOCTYPE html>
@@ -36,7 +36,7 @@
                     <span class="brand-name">Panel de denuncias</span>
                 </a>
 
-                <?php if ($usuario): ?>
+                <?php if ($usuario && !$usuario['debe_cambiar']): ?>
 
                     <button class="navbar-toggler" type="button"
                             data-bs-toggle="collapse" data-bs-target="#navbarPanel"
@@ -55,11 +55,20 @@
                                 </a>
                             </li>
 
+                            <?php if ($usuario['rol'] === 'superadmin'): ?>
+                                <li class="nav-item">
+                                    <a class="nav-link<?= ($seccion ?? '') === 'usuarios' ? ' active" aria-current="page' : '' ?>" href="admin.php?accion=usuarios">
+                                        <i data-lucide="users"></i>
+                                        Usuarios
+                                    </a>
+                                </li>
+                            <?php endif; ?>
+
                             <li class="nav-item">
-                                <span class="nav-link panel-user">
+                                <a class="nav-link" href="admin.php?accion=contrasena" title="Cambiar mi contraseña">
                                     <i data-lucide="circle-user"></i>
                                     <?= e($usuario['nombre']) ?>
-                                </span>
+                                </a>
                             </li>
 
                             <li class="nav-item">
